@@ -18,6 +18,7 @@ from app.api.v1 import (
     settings,
     users,
 )
+from app.core.config import APP_VERSION
 from app.core.database import get_db, seed_demo_data
 from app.routes import admin
 from app.routes import auth as auth_pages
@@ -94,6 +95,12 @@ def health():
 def api_health():
     """Проверка доступности API."""
     return health()
+
+
+@app.get("/version")
+def version():
+    """Вернуть идентификатор образа, работающего в целевой среде."""
+    return {"service": "library-lms", "version": APP_VERSION}
 
 
 @app.get("/docs-link")

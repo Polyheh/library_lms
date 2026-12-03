@@ -5,6 +5,7 @@ backups
 reports
 .ci-cache
 data
+deploy
 .coverage
 *.dump
 *.swp

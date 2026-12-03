@@ -39,6 +39,7 @@ services:
       JWT_AUDIENCE: ${JWT_AUDIENCE:-library-lms-clients}
       JWT_TTL_MINUTES: ${JWT_TTL_MINUTES:-30}
       SEED_DEMO_DATA: ${SEED_DEMO_DATA:-false}
+      APP_VERSION: ${APP_VERSION:-development}
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
     depends_on:
       postgres:
