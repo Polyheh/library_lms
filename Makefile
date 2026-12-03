@@ -14,7 +14,7 @@ GITLEAKS_IMAGE := ghcr.io/gitleaks/gitleaks:v8.30.1
 TRIVY_IMAGE := aquasec/trivy:0.76.2
 IMAGE_ARCHIVE ?= reports/library-lms-image.tar
 
-.PHONY: help setup run test test-unit test-api test-integration test-migration test-recovery recovery-check test-db-up test-db-down style sast dependency-audit secret-scan security quality format migrate backup db-recreate restore verify up down container-check image-build image-load image-scan image-publish
+.PHONY: help setup run test test-unit test-api test-integration test-migration test-recovery recovery-check test-db-up test-db-down style sast dependency-audit secret-scan security quality format migrate backup db-recreate restore verify up down container-check image-build image-load image-scan image-publish deploy-staging rollback-staging smoke-staging
 
 help:
 	@echo "Доступные команды:"
@@ -43,6 +43,9 @@ help:
 	@echo "  make image-build IMAGE=...   сборка и экспорт образа"
 	@echo "  make image-scan IMAGE=...    анализ образа через Trivy"
 	@echo "  make image-publish IMAGE=... публикация SHA-тега в Docker Hub"
+	@echo "  make deploy-staging IMAGE_TAG=... развертывание готового образа в staging"
+	@echo "  make rollback-staging          возврат предыдущего staging-релиза"
+	@echo "  make smoke-staging IMAGE_TAG=... проверка работающего staging-релиза"
 
 setup:
 	$(PYTHON) -c 'import sys; required=(3, 12); current=sys.version_info[:2]; raise SystemExit(0 if current >= required else "Требуется Python 3.12 или новее")'
@@ -291,3 +294,17 @@ image-publish:
 	$(DOCKER) image tag "$(IMAGE)" "$$remote_image"
 	$(DOCKER) image push "$$remote_image"
 	echo "Опубликован образ: $$remote_image"
+
+deploy-staging:
+	test -n "$(IMAGE_TAG)" || { echo "Укажите IMAGE_TAG"; exit 2; }
+	DEPLOY_DIR="$${DEPLOY_DIR:-/opt/library-lms-staging}" \
+		bash deploy/deploy.sh "$(IMAGE_TAG)"
+
+rollback-staging:
+	DEPLOY_DIR="$${DEPLOY_DIR:-/opt/library-lms-staging}" \
+		bash deploy/rollback.sh
+
+smoke-staging:
+	test -n "$(IMAGE_TAG)" || { echo "Укажите IMAGE_TAG"; exit 2; }
+	base_url="$${STAGING_URL:-http://127.0.0.1:18000}"
+	bash deploy/smoke_test.sh "$$base_url" "$(IMAGE_TAG)"

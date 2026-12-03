@@ -1,0 +1,92 @@
+name: Deploy staging
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      action:
+        description: Deploy an exact tag or roll back to the previous accepted release
+        required: true
+        type: choice
+        options:
+          - deploy
+          - rollback
+      image_tag:
+        description: Exact Docker tag for a manual deployment
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: library-lms-staging-deployment
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy and verify staging
+    if: >-
+      (github.event_name == 'workflow_run' &&
+       github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.head_branch == 'main') ||
+      (github.event_name == 'workflow_dispatch' && inputs.action == 'deploy')
+    runs-on: [self-hosted, linux, x64, library-lms-staging]
+    environment: staging
+    timeout-minutes: 20
+    steps:
+      - name: Check out accepted deployment code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || 'main' }}
+          persist-credentials: false
+
+      - name: Resolve immutable image tag
+        id: release
+        shell: bash
+        env:
+          AUTOMATIC_TAG: ${{ github.event.workflow_run.head_sha }}
+          MANUAL_TAG: ${{ inputs.image_tag }}
+        run: |
+          if [[ "${{ github.event_name }}" == workflow_run ]]; then
+            image_tag="$AUTOMATIC_TAG"
+          else
+            image_tag="$MANUAL_TAG"
+          fi
+          test -n "$image_tag" || {
+            echo "Для ручного deployment укажите image_tag" >&2
+            exit 2
+          }
+          [[ "$image_tag" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$ ]] || {
+            echo "Недопустимый Docker tag" >&2
+            exit 2
+          }
+          echo "image_tag=$image_tag" >> "$GITHUB_OUTPUT"
+
+      - name: Pull, deploy and run release acceptance
+        shell: bash
+        env:
+          DEPLOY_DIR: /opt/library-lms-staging
+          IMAGE_TAG: ${{ steps.release.outputs.image_tag }}
+        run: bash deploy/deploy.sh "$IMAGE_TAG"
+
+  rollback:
+    name: Roll back and verify staging
+    if: github.event_name == 'workflow_dispatch' && inputs.action == 'rollback'
+    runs-on: [self-hosted, linux, x64, library-lms-staging]
+    environment: staging
+    timeout-minutes: 20
+    steps:
+      - name: Check out deployment code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Restore and verify previous accepted release
+        shell: bash
+        env:
+          DEPLOY_DIR: /opt/library-lms-staging
+        run: bash deploy/rollback.sh
