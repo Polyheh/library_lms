@@ -4,6 +4,8 @@ deploy_user: lmsdeploy
 deploy_group: lmsdeploy
 deploy_directory: /opt/library-lms-staging
 application_port: 18000
+monitoring_elasticsearch_address: http://192.168.56.30:9200
+elastic_stack_version: 9.2.0
 allowed_ssh_network: 192.168.56.0/24
 allowed_application_network: 192.168.56.0/24
 image_repository: alexaila/library-lms

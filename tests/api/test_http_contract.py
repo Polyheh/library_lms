@@ -148,6 +148,31 @@ def test_valid_login_returns_bearer_token(client, clean_database):
     assert payload["access_token"]
 
 
+@pytest.mark.requirement("OPS-01")
+def test_metrics_endpoint_exposes_application_and_database_status(client):
+    response = client.get("/metrics")
+
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/plain")
+    assert "library_lms_app_up 1.0" in response.text
+    assert "library_lms_business_data_available 1.0" in response.text
+
+
+@pytest.mark.requirement("SEC-LOG-01")
+def test_request_log_omits_query_string_and_authorization_header(client, caplog):
+    secret = "must-not-appear-in-logs"
+
+    response = client.get(
+        f"/health?password={secret}",
+        headers={"Authorization": f"Bearer {secret}"},
+    )
+
+    assert response.status_code == 200
+    assert response.headers["x-request-id"]
+    assert secret not in caplog.text
+    assert "password=" not in caplog.text
+
+
 @pytest.mark.requirement("FR-27")
 def test_reader_can_add_list_and_remove_favorite(client, clean_database):
     reader, _ = _create_user(clean_database)

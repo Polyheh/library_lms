@@ -7,3 +7,11 @@
     - docker
     - firewall
     - application
+
+- name: Configure observability hosts
+  hosts: monitoring_servers
+  become: true
+  roles:
+    - common
+    - docker
+    - observability

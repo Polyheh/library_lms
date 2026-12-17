@@ -26,7 +26,7 @@ services:
     command:
       - sh
       - -c
-      - python scripts/migrate.py && exec uvicorn app.main:app --host 0.0.0.0 --port 8000
+      - python scripts/migrate.py && exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --no-access-log
     ports:
       - "${APP_PORT:-18000}:8000"
     environment:

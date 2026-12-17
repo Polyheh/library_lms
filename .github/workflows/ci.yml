@@ -111,9 +111,25 @@ jobs:
           command: make setup && make container-check DOCKER=docker
           artifact-name: container-${{ github.sha }}
 
+  infrastructure:
+    name: Infrastructure lint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Lint Ansible configuration in DinD
+        uses: ./.github/actions/dind-check
+        with:
+          command: make setup && make infra-lint
+          artifact-name: infrastructure-${{ github.sha }}
+
   build:
     name: Build image
-    needs: [style, tests, migrations, backup, security, container]
+    needs: [style, tests, migrations, backup, security, container, infrastructure]
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -154,7 +170,7 @@ jobs:
   required:
     name: Required CI gate
     if: always()
-    needs: [style, tests, migrations, backup, security, container, build, image-scan]
+    needs: [style, tests, migrations, backup, security, container, infrastructure, build, image-scan]
     runs-on: ubuntu-24.04
     steps:
       - name: Reject any failed or skipped mandatory job
@@ -165,10 +181,11 @@ jobs:
           BACKUP: ${{ needs.backup.result }}
           SECURITY: ${{ needs.security.result }}
           CONTAINER: ${{ needs.container.result }}
+          INFRASTRUCTURE: ${{ needs.infrastructure.result }}
           BUILD: ${{ needs.build.result }}
           IMAGE_SCAN: ${{ needs.image-scan.result }}
         run: |
-          for result in "$STYLE" "$TESTS" "$MIGRATIONS" "$BACKUP" "$SECURITY" "$CONTAINER" "$BUILD" "$IMAGE_SCAN"; do
+          for result in "$STYLE" "$TESTS" "$MIGRATIONS" "$BACKUP" "$SECURITY" "$CONTAINER" "$INFRASTRUCTURE" "$BUILD" "$IMAGE_SCAN"; do
             test "$result" = success
           done
 
