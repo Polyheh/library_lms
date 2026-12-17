@@ -52,6 +52,7 @@
     wait_timeout: 180
   become: true
   become_user: "{{ deploy_user }}"
+  when: not ansible_check_mode
 
 - name: Verify health endpoint
   ansible.builtin.uri:
@@ -62,6 +63,7 @@
   retries: 12
   delay: 5
   until: health_response.status == 200 and health_response.json.database == 'ok'
+  when: not ansible_check_mode
 
 - name: Verify deployed version
   ansible.builtin.uri:
@@ -70,3 +72,4 @@
     return_content: true
   register: version_response
   failed_when: version_response.json.version != image_tag
+  when: not ansible_check_mode

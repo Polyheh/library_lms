@@ -1,4 +1,8 @@
 ---
+- name: Collect installed package facts
+  ansible.builtin.package_facts:
+    manager: auto
+
 - name: Install Docker packages from Ubuntu repositories
   ansible.builtin.apt:
     name:
@@ -6,6 +10,9 @@
       - docker-compose-v2
     state: present
     update_cache: true
+  when:
+    - "'docker-ce' not in ansible_facts.packages"
+    - "'docker.io' not in ansible_facts.packages"
 
 - name: Enable and start Docker
   ansible.builtin.service:

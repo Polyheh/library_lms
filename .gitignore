@@ -11,7 +11,7 @@ venv/
 .env.*
 !.env.example
 !.env.test.example
-ansible/inventories/*/group_vars/vault.yml
+ansible/inventories/*/group_vars/all/vault.yml
 ansible/.vault-password
 ansible/.ansible/
 

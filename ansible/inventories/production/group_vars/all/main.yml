@@ -13,4 +13,6 @@ postgres_user: lms_production
 jwt_issuer: library-lms-production
 jwt_audience: library-lms-production-clients
 seed_demo_data: false
+ansible_become_password: "{{ vault_become_password }}"
+ansible_become_exe: /usr/bin/sudo.ws
 

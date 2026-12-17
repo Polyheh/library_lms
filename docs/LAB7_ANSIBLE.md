@@ -16,9 +16,9 @@ Ansible приводит чистую Ubuntu-машину к заданному 
 
 ```bash
 cd ansible
-cp inventories/staging/group_vars/vault.yml.example /tmp/lms-vault.yml
+cp inventories/staging/group_vars/all/vault.yml.example /tmp/lms-vault.yml
 ansible-vault encrypt /tmp/lms-vault.yml \
-  --output inventories/staging/group_vars/vault.yml
+  --output inventories/staging/group_vars/all/vault.yml
 rm /tmp/lms-vault.yml
 ```
 

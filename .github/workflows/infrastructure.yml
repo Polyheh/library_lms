@@ -38,7 +38,7 @@ jobs:
         run: make infra-lint
       - name: Ensure no plaintext vault files are committed
         run: |
-          if git ls-files 'ansible/inventories/*/group_vars/vault.yml' | grep -q .; then
+          if git ls-files 'ansible/inventories/*/group_vars/all/vault.yml' | grep -q .; then
             echo "Незашифрованный или рабочий vault.yml не должен храниться в Git" >&2
             exit 1
           fi
