@@ -1,0 +1,28 @@
+---
+- name: Deny incoming traffic by default
+  community.general.ufw:
+    direction: incoming
+    policy: deny
+
+- name: Allow outgoing traffic by default
+  community.general.ufw:
+    direction: outgoing
+    policy: allow
+
+- name: Allow SSH only from administration network
+  community.general.ufw:
+    rule: allow
+    proto: tcp
+    port: "22"
+    src: "{{ allowed_ssh_network }}"
+
+- name: Allow application only from client network
+  community.general.ufw:
+    rule: allow
+    proto: tcp
+    port: "{{ application_port }}"
+    src: "{{ allowed_application_network }}"
+
+- name: Enable firewall
+  community.general.ufw:
+    state: enabled

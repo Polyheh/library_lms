@@ -1,0 +1,72 @@
+---
+- name: Create deployment group
+  ansible.builtin.group:
+    name: "{{ deploy_group }}"
+    system: true
+    state: present
+
+- name: Create unprivileged deployment user
+  ansible.builtin.user:
+    name: "{{ deploy_user }}"
+    group: "{{ deploy_group }}"
+    groups: docker
+    append: true
+    create_home: true
+    shell: /bin/bash
+    state: present
+
+- name: Create protected deployment directory
+  ansible.builtin.file:
+    path: "{{ deploy_directory }}"
+    state: directory
+    owner: "{{ deploy_user }}"
+    group: "{{ deploy_group }}"
+    mode: "0750"
+
+- name: Render protected environment configuration
+  ansible.builtin.template:
+    src: application.env.j2
+    dest: "{{ deploy_directory }}/.env"
+    owner: "{{ deploy_user }}"
+    group: "{{ deploy_group }}"
+    mode: "0600"
+  no_log: true
+  register: application_environment
+
+- name: Render Compose configuration
+  ansible.builtin.template:
+    src: compose.yml.j2
+    dest: "{{ deploy_directory }}/compose.yml"
+    owner: "{{ deploy_user }}"
+    group: "{{ deploy_group }}"
+    mode: "0640"
+  register: application_compose
+
+- name: Pull and start application services
+  community.docker.docker_compose_v2:
+    project_src: "{{ deploy_directory }}"
+    env_files: .env
+    state: present
+    pull: always
+    wait: true
+    wait_timeout: 180
+  become: true
+  become_user: "{{ deploy_user }}"
+
+- name: Verify health endpoint
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ application_port }}/health"
+    status_code: 200
+    return_content: true
+  register: health_response
+  retries: 12
+  delay: 5
+  until: health_response.status == 200 and health_response.json.database == 'ok'
+
+- name: Verify deployed version
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ application_port }}/version"
+    status_code: 200
+    return_content: true
+  register: version_response
+  failed_when: version_response.json.version != image_tag

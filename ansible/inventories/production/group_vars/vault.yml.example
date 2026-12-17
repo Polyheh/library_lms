@@ -1,0 +1,7 @@
+---
+# Не записывайте сюда настоящие значения. Создайте vault.yml командой из README.
+vault_image_tag: SHA_TAG_FROM_REGISTRY
+vault_secret_key: REPLACE_INSIDE_ANSIBLE_VAULT
+vault_postgres_password: REPLACE_INSIDE_ANSIBLE_VAULT
+vault_admin_ssh_public_key: ssh-ed25519 REPLACE_INSIDE_ANSIBLE_VAULT
+

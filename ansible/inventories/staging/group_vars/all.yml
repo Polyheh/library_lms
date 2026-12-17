@@ -1,0 +1,16 @@
+---
+environment_name: staging
+deploy_user: lmsdeploy
+deploy_group: lmsdeploy
+deploy_directory: /opt/library-lms-staging
+application_port: 18000
+allowed_ssh_network: 192.168.56.0/24
+allowed_application_network: 192.168.56.0/24
+image_repository: alexaila/library-lms
+image_tag: "{{ vault_image_tag }}"
+postgres_database: lms_staging
+postgres_user: lms_staging
+jwt_issuer: library-lms-staging
+jwt_audience: library-lms-staging-clients
+seed_demo_data: true
+

@@ -11,6 +11,9 @@ venv/
 .env.*
 !.env.example
 !.env.test.example
+ansible/inventories/*/group_vars/vault.yml
+ansible/.vault-password
+ansible/.ansible/
 
 # Test and analysis artifacts
 .pytest_cache/
