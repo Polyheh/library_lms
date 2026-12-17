@@ -9,6 +9,13 @@
     direction: outgoing
     policy: allow
 
+- name: Remove unrestricted legacy application rule
+  community.general.ufw:
+    rule: allow
+    proto: tcp
+    port: "8000"
+    delete: true
+
 - name: Allow SSH only from administration network
   community.general.ufw:
     rule: allow
