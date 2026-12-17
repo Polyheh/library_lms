@@ -8,8 +8,8 @@ if [[ ! "$image_tag" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$ ]]; then
 fi
 
 script_directory="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-compose_file="$script_directory/compose.staging.yml"
 deploy_directory="${DEPLOY_DIR:-/opt/library-lms-staging}"
+compose_file="$deploy_directory/compose.yml"
 settings_file="$deploy_directory/.env"
 current_release="$deploy_directory/current-release.env"
 previous_release="$deploy_directory/previous-release.env"
