@@ -9,9 +9,10 @@ def env_flag(name: str, default: bool = False) -> bool:
     return value.strip().lower() in {"1", "true", "yes", "on"}
 
 
-SECRET_KEY = os.getenv("SECRET_KEY")
-if not SECRET_KEY or len(SECRET_KEY) < 32:
+secret_key = os.getenv("SECRET_KEY")
+if not secret_key or len(secret_key) < 32:
     raise RuntimeError("SECRET_KEY обязателен и должен содержать не менее 32 символов.")
+SECRET_KEY: str = secret_key
 
 database_url = os.getenv("DATABASE_URL")
 if not database_url:
