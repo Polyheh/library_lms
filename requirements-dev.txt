@@ -12,3 +12,7 @@ pip-audit==2.10.1
 
 # Used by FastAPI's test client in later integration tests.
 httpx==0.28.1
+
+# Infrastructure as code validation.
+ansible-core==2.18.6
+ansible-lint==25.6.1

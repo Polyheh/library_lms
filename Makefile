@@ -14,7 +14,7 @@ GITLEAKS_IMAGE := ghcr.io/gitleaks/gitleaks:v8.30.1
 TRIVY_IMAGE := aquasec/trivy:0.76.2
 IMAGE_ARCHIVE ?= reports/library-lms-image.tar
 
-.PHONY: help setup run test test-unit test-api test-integration test-migration test-recovery recovery-check test-db-up test-db-down style sast dependency-audit secret-scan security quality format migrate backup db-recreate restore verify up down container-check image-build image-load image-scan image-publish deploy-staging rollback-staging smoke-staging
+.PHONY: help setup run test test-unit test-api test-integration test-migration test-recovery recovery-check test-db-up test-db-down style sast dependency-audit secret-scan security quality format migrate backup db-recreate restore verify up down container-check image-build image-load image-scan image-publish deploy-staging rollback-staging smoke-staging infra-install infra-lint infra-check infra-apply infra-idempotence
 
 help:
 	@echo "Доступные команды:"
@@ -46,6 +46,11 @@ help:
 	@echo "  make deploy-staging IMAGE_TAG=... развертывание готового образа в staging"
 	@echo "  make rollback-staging          возврат предыдущего staging-релиза"
 	@echo "  make smoke-staging IMAGE_TAG=... проверка работающего staging-релиза"
+	@echo "  make infra-install               установить Ansible collections"
+	@echo "  make infra-lint                  lint и syntax-check инфраструктуры"
+	@echo "  make infra-check ENV=staging     Ansible check mode"
+	@echo "  make infra-apply ENV=staging     применить конфигурацию"
+	@echo "  make infra-idempotence ENV=staging повторный запуск без changes"
 
 setup:
 	$(PYTHON) -c 'import sys; required=(3, 12); current=sys.version_info[:2]; raise SystemExit(0 if current >= required else "Требуется Python 3.12 или новее")'
@@ -308,3 +313,33 @@ smoke-staging:
 	test -n "$(IMAGE_TAG)" || { echo "Укажите IMAGE_TAG"; exit 2; }
 	base_url="$${STAGING_URL:-http://127.0.0.1:18000}"
 	bash deploy/smoke_test.sh "$$base_url" "$(IMAGE_TAG)"
+
+infra-install:
+	test -x $(VENV_PYTHON) || { echo "Нет виртуального окружения: выполните make setup"; exit 2; }
+	$(VENV)/bin/ansible-galaxy collection install -r ansible/requirements.yml
+
+infra-lint:
+	test -x $(VENV_PYTHON) || { echo "Нет виртуального окружения: выполните make setup"; exit 2; }
+	cd ansible
+	../$(VENV)/bin/ansible-lint playbooks roles
+	../$(VENV)/bin/ansible-playbook playbooks/site.yml --syntax-check
+
+infra-check:
+	test -n "$(ENV)" || { echo "Укажите ENV=staging или ENV=production"; exit 2; }
+	cd ansible
+	../$(VENV)/bin/ansible-playbook playbooks/site.yml \
+		-i "inventories/$(ENV)/hosts.yml" --check --diff --ask-vault-pass
+
+infra-apply:
+	test -n "$(ENV)" || { echo "Укажите ENV=staging или ENV=production"; exit 2; }
+	cd ansible
+	../$(VENV)/bin/ansible-playbook playbooks/site.yml \
+		-i "inventories/$(ENV)/hosts.yml" --ask-become-pass --ask-vault-pass
+
+infra-idempotence:
+	test -n "$(ENV)" || { echo "Укажите ENV=staging или ENV=production"; exit 2; }
+	cd ansible
+	output="$$(../$(VENV)/bin/ansible-playbook playbooks/site.yml \
+		-i "inventories/$(ENV)/hosts.yml" --ask-become-pass --ask-vault-pass)"
+	echo "$$output"
+	echo "$$output" | grep -Eq 'changed=0([[:space:]]|$$)'

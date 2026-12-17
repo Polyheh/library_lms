@@ -1,0 +1,62 @@
+services:
+  postgres:
+    image: postgres:17.6-alpine3.22
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+    networks: [backend]
+    mem_limit: 512m
+    cpus: "1.0"
+    pids_limit: 200
+
+  library-lms:
+    image: ${IMAGE_REPOSITORY}:${IMAGE_TAG}
+    pull_policy: always
+    command: ["sh", "-c", "python scripts/migrate.py && exec uvicorn app.main:app --host 0.0.0.0 --port 8000"]
+    ports:
+      - "${APP_PORT}:8000"
+    environment:
+      SECRET_KEY: ${SECRET_KEY}
+      JWT_ISSUER: ${JWT_ISSUER}
+      JWT_AUDIENCE: ${JWT_AUDIENCE}
+      JWT_TTL_MINUTES: ${JWT_TTL_MINUTES}
+      SEED_DEMO_DATA: ${SEED_DEMO_DATA}
+      APP_VERSION: ${IMAGE_TAG}
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 15s
+    restart: unless-stopped
+    networks: [backend]
+    init: true
+    read_only: true
+    tmpfs: ["/tmp:size=32m,mode=1777"]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    mem_limit: 256m
+    cpus: "0.5"
+    pids_limit: 100
+
+volumes:
+  postgres_data:
+    name: "library_lms_{{ environment_name }}_postgres_data"
+
+networks:
+  backend:
+    name: "library_lms_{{ environment_name }}_backend"
+

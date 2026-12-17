@@ -19,3 +19,7 @@
 /compose.test.yml @Tovpeko-Nina @Alexxxaila
 /scripts/ci/ @Tovpeko-Nina @Alexxxaila
 /deploy/ @Tovpeko-Nina @Alexxxaila
+
+# Infrastructure roles, templates, inventories and automation are acceptance-critical.
+/ansible/ @Tovpeko-Nina @Alexxxaila
+/.github/workflows/infrastructure.yml @Tovpeko-Nina @Alexxxaila

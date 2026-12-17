@@ -1,0 +1,9 @@
+---
+- name: Configure Library LMS hosts
+  hosts: lms_servers
+  become: true
+  roles:
+    - common
+    - docker
+    - firewall
+    - application
