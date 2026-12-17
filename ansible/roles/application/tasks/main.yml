@@ -42,6 +42,22 @@
     mode: "0640"
   register: application_compose
 
+- name: Render Filebeat configuration
+  ansible.builtin.template:
+    src: filebeat.yml.j2
+    dest: "{{ deploy_directory }}/filebeat.yml"
+    owner: "{{ deploy_user }}"
+    group: "{{ deploy_group }}"
+    mode: "0640"
+
+- name: Render Metricbeat configuration
+  ansible.builtin.template:
+    src: metricbeat.yml.j2
+    dest: "{{ deploy_directory }}/metricbeat.yml"
+    owner: "{{ deploy_user }}"
+    group: "{{ deploy_group }}"
+    mode: "0640"
+
 - name: Pull and start application services
   community.docker.docker_compose_v2:
     project_src: "{{ deploy_directory }}"

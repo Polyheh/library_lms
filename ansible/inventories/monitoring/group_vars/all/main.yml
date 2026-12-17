@@ -1,0 +1,18 @@
+---
+environment_name: monitoring
+deploy_user: lmsmonitor
+deploy_group: lmsmonitor
+deploy_directory: /opt/library-lms-monitoring
+monitoring_address: 192.168.56.30
+monitoring_elasticsearch_url: http://192.168.56.30:9200
+monitoring_network: 192.168.56.0/24
+application_metrics_url: http://192.168.56.10:18000
+application_host_address: 192.168.56.10
+ansible_become_password: "{{ vault_become_password }}"
+ansible_become_exe: /usr/bin/sudo.ws
+elastic_stack_version: 9.2.0
+elasticsearch_heap: 2g
+elasticsearch_memory_limit: 3g
+kibana_memory_limit: 1g
+metricbeat_memory_limit: 256m
+filebeat_memory_limit: 256m

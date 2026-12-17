@@ -48,9 +48,9 @@ help:
 	@echo "  make smoke-staging IMAGE_TAG=... проверка работающего staging-релиза"
 	@echo "  make infra-install               установить Ansible collections"
 	@echo "  make infra-lint                  lint и syntax-check инфраструктуры"
-	@echo "  make infra-check ENV=staging     Ansible check mode"
-	@echo "  make infra-apply ENV=staging     применить конфигурацию"
-	@echo "  make infra-idempotence ENV=staging повторный запуск без changes"
+	@echo "  make infra-check ENV=staging|production|monitoring Ansible check mode"
+	@echo "  make infra-apply ENV=staging|production|monitoring применить конфигурацию"
+	@echo "  make infra-idempotence ENV=staging|production|monitoring повторный запуск без changes"
 
 setup:
 	$(PYTHON) -c 'import sys; required=(3, 12); current=sys.version_info[:2]; raise SystemExit(0 if current >= required else "Требуется Python 3.12 или новее")'
@@ -67,7 +67,7 @@ run:
 	set -a
 	source .env
 	set +a
-	$(UVICORN) app.main:app --host 127.0.0.1 --port 8000 --reload
+	$(UVICORN) app.main:app --host 127.0.0.1 --port 8000 --reload --no-access-log
 
 test:
 	test -x $(VENV_PYTHON) || { echo "Нет виртуального окружения: выполните make setup"; exit 2; }
@@ -322,22 +322,23 @@ infra-lint:
 	test -x $(VENV_PYTHON) || { echo "Нет виртуального окружения: выполните make setup"; exit 2; }
 	cd ansible
 	../$(VENV)/bin/ansible-lint playbooks roles
-	../$(VENV)/bin/ansible-playbook playbooks/site.yml --syntax-check
+	../$(VENV)/bin/ansible-playbook playbooks/site.yml -i inventories/staging/hosts.yml --syntax-check
+	../$(VENV)/bin/ansible-playbook playbooks/site.yml -i inventories/monitoring/hosts.yml --syntax-check
 
 infra-check:
-	test -n "$(ENV)" || { echo "Укажите ENV=staging или ENV=production"; exit 2; }
+	test "$(ENV)" = staging -o "$(ENV)" = production -o "$(ENV)" = monitoring || { echo "Укажите ENV=staging, ENV=production или ENV=monitoring"; exit 2; }
 	cd ansible
 	../$(VENV)/bin/ansible-playbook playbooks/site.yml \
 		-i "inventories/$(ENV)/hosts.yml" --check --diff --ask-vault-pass
 
 infra-apply:
-	test -n "$(ENV)" || { echo "Укажите ENV=staging или ENV=production"; exit 2; }
+	test "$(ENV)" = staging -o "$(ENV)" = production -o "$(ENV)" = monitoring || { echo "Укажите ENV=staging, ENV=production или ENV=monitoring"; exit 2; }
 	cd ansible
 	../$(VENV)/bin/ansible-playbook playbooks/site.yml \
 		-i "inventories/$(ENV)/hosts.yml" --ask-become-pass --ask-vault-pass
 
 infra-idempotence:
-	test -n "$(ENV)" || { echo "Укажите ENV=staging или ENV=production"; exit 2; }
+	test "$(ENV)" = staging -o "$(ENV)" = production -o "$(ENV)" = monitoring || { echo "Укажите ENV=staging, ENV=production или ENV=monitoring"; exit 2; }
 	cd ansible
 	output="$$(../$(VENV)/bin/ansible-playbook playbooks/site.yml \
 		-i "inventories/$(ENV)/hosts.yml" --ask-become-pass --ask-vault-pass)"

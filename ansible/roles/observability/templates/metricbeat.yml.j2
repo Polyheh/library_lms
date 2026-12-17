@@ -1,0 +1,36 @@
+name: lms-monitoring
+path:
+  data: /usr/share/metricbeat/data
+  logs: /usr/share/metricbeat/logs
+setup.ilm.enabled: false
+setup.template.enabled: true
+output.elasticsearch:
+  hosts: ["{{ monitoring_elasticsearch_url }}"]
+  username: lms_ingest
+  password: "${MONITORING_INGEST_PASSWORD}"
+  allow_older_versions: true
+processors:
+  - add_host_metadata: ~
+metricbeat.modules:
+  - module: system
+    period: 10s
+    hostfs: /hostfs
+    metricsets:
+      - cpu
+      - diskio
+      - filesystem
+      - fsstat
+      - load
+      - memory
+      - network
+      - process
+      - uptime
+    processes: [".*"]
+    process.include_top_n:
+      by_cpu: 5
+      by_memory: 5
+  - module: prometheus
+    metricsets: ["collector"]
+    hosts: ["{{ application_metrics_url }}"]
+    metrics_path: /metrics
+    period: 15s

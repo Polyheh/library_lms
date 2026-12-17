@@ -1,0 +1,38 @@
+name: lms-monitoring
+filebeat.inputs:
+  - type: filestream
+    id: monitoring-host-security-log
+    paths:
+      - /hostfs/var/log/auth.log*
+      - /hostfs/var/log/secure*
+    fields_under_root: true
+    fields:
+      event:
+        dataset: system.auth
+        kind: event
+      service:
+        name: lms-monitoring
+    prospector.scanner.exclude_files: ["\\.gz$"]
+  - type: filestream
+    id: monitoring-docker-container-logs
+    prospector.scanner.symlinks: true
+    paths:
+      - /var/lib/docker/containers/*/*.log
+    parsers:
+      - container: ~
+      - ndjson:
+          target: ""
+          overwrite_keys: true
+          add_error_key: true
+setup.ilm.enabled: false
+setup.template.enabled: true
+setup.template.name: filebeat-library-lms
+setup.template.pattern: filebeat-library-lms-*
+output.elasticsearch:
+  hosts: ["http://elasticsearch:9200"]
+  username: lms_ingest
+  password: "${MONITORING_INGEST_PASSWORD}"
+  index: "filebeat-library-lms-%{+yyyy.MM.dd}"
+  allow_older_versions: true
+processors:
+  - add_host_metadata: ~

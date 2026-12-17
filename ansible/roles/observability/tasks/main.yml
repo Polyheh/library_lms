@@ -1,0 +1,215 @@
+---
+- name: Create monitoring deployment group
+  ansible.builtin.group:
+    name: "{{ deploy_group }}"
+    system: true
+
+- name: Create monitoring deployment user
+  ansible.builtin.user:
+    name: "{{ deploy_user }}"
+    group: "{{ deploy_group }}"
+    groups: docker
+    append: true
+    create_home: true
+    shell: /usr/sbin/nologin
+
+- name: Create protected monitoring directory
+  ansible.builtin.file:
+    path: "{{ deploy_directory }}"
+    state: directory
+    owner: "{{ deploy_user }}"
+    group: "{{ deploy_group }}"
+    mode: "0711"
+
+- name: Create Elasticsearch data directory
+  ansible.builtin.file:
+    path: "{{ deploy_directory }}/elasticsearch"
+    state: directory
+    owner: "{{ deploy_user }}"
+    group: "{{ deploy_group }}"
+    mode: "0750"
+
+- name: Configure vm.max_map_count for Elasticsearch
+  ansible.posix.sysctl:
+    name: vm.max_map_count
+    value: "262144"
+    state: present
+    sysctl_file: /etc/sysctl.d/99-elasticsearch.conf
+    reload: true
+
+- name: Render protected Elastic environment
+  ansible.builtin.template:
+    src: monitoring.env.j2
+    dest: "{{ deploy_directory }}/.env"
+    owner: "{{ deploy_user }}"
+    group: "{{ deploy_group }}"
+    mode: "0600"
+  no_log: true
+
+- name: Render Elastic Compose configuration
+  ansible.builtin.template:
+    src: compose.yml.j2
+    dest: "{{ deploy_directory }}/compose.yml"
+    owner: "{{ deploy_user }}"
+    group: "{{ deploy_group }}"
+    mode: "0640"
+
+- name: Render Elasticsearch configuration
+  ansible.builtin.template:
+    src: elasticsearch.yml.j2
+    dest: "{{ deploy_directory }}/elasticsearch.yml"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Render Metricbeat configuration
+  ansible.builtin.template:
+    src: metricbeat.yml.j2
+    dest: "{{ deploy_directory }}/metricbeat.yml"
+    owner: "{{ deploy_user }}"
+    group: "{{ deploy_group }}"
+    mode: "0640"
+
+- name: Render Filebeat configuration for host security and container logs
+  ansible.builtin.template:
+    src: filebeat.yml.j2
+    dest: "{{ deploy_directory }}/filebeat.yml"
+    owner: "{{ deploy_user }}"
+    group: "{{ deploy_group }}"
+    mode: "0640"
+
+- name: Start Elasticsearch before initializing Kibana credentials
+  community.docker.docker_compose_v2:
+    project_src: "{{ deploy_directory }}"
+    env_files: .env
+    state: present
+    pull: always
+    wait: true
+    wait_timeout: 300
+    services:
+      - elasticsearch
+  become: true
+  become_user: "{{ deploy_user }}"
+  when: not ansible_check_mode
+
+- name: Configure the Kibana system account password
+  ansible.builtin.uri:
+    url: "http://{{ monitoring_address }}:9200/_security/user/kibana_system/_password"
+    method: PUT
+    user: elastic
+    password: "{{ elasticsearch_password }}"
+    force_basic_auth: true
+    body_format: json
+    body:
+      password: "{{ kibana_password }}"
+    status_code: 200
+  register: kibana_password_result
+  retries: 12
+  delay: 10
+  until: kibana_password_result.status == 200
+  changed_when: false
+  no_log: true
+  when: not ansible_check_mode
+
+- name: Create restricted role for Beats ingestion
+  ansible.builtin.uri:
+    url: "http://{{ monitoring_address }}:9200/_security/role/lms_ingest"
+    method: PUT
+    user: elastic
+    password: "{{ elasticsearch_password }}"
+    force_basic_auth: true
+    body_format: json
+    body:
+      cluster:
+        - monitor
+        - manage_ilm
+        - manage_index_templates
+      indices:
+        - names:
+            - metricbeat-*
+            - filebeat-library-lms-*
+          privileges:
+            - auto_configure
+            - create_doc
+            - create_index
+            - write
+    status_code: 200
+  changed_when: false
+  no_log: true
+  when: not ansible_check_mode
+
+- name: Create restricted Beats ingestion account
+  ansible.builtin.uri:
+    url: "http://{{ monitoring_address }}:9200/_security/user/lms_ingest"
+    method: PUT
+    user: elastic
+    password: "{{ elasticsearch_password }}"
+    force_basic_auth: true
+    body_format: json
+    body:
+      password: "{{ monitoring_ingest_password }}"
+      roles:
+        - lms_ingest
+      full_name: Library LMS telemetry ingestion
+    status_code: 200
+  changed_when: false
+  no_log: true
+  when: not ansible_check_mode
+
+- name: Start Elastic Stack
+  community.docker.docker_compose_v2:
+    project_src: "{{ deploy_directory }}"
+    env_files: .env
+    state: present
+    pull: always
+    wait: true
+    wait_timeout: 300
+  become: true
+  become_user: "{{ deploy_user }}"
+  when: not ansible_check_mode
+
+- name: Deny incoming traffic by default on monitoring VM
+  community.general.ufw:
+    direction: incoming
+    policy: deny
+
+- name: Allow outgoing traffic by default on monitoring VM
+  community.general.ufw:
+    direction: outgoing
+    policy: allow
+
+- name: Allow SSH from host-only administration network
+  community.general.ufw:
+    rule: allow
+    proto: tcp
+    port: "22"
+    src: "{{ monitoring_network }}"
+
+- name: Allow Kibana from host-only network
+  community.general.ufw:
+    rule: allow
+    proto: tcp
+    port: "5601"
+    src: "{{ monitoring_network }}"
+
+- name: Allow Elasticsearch ingestion only from the application VM
+  community.general.ufw:
+    rule: allow
+    proto: tcp
+    port: "9200"
+    src: "{{ application_host_address }}"
+
+- name: Enable the monitoring host firewall
+  community.general.ufw:
+    state: enabled
+
+- name: Verify Kibana responds locally
+  ansible.builtin.uri:
+    url: "http://{{ monitoring_address }}:5601/api/status"
+    status_code: 200
+    return_content: true
+  register: kibana_status
+  retries: 30
+  delay: 10
+  until: kibana_status.status == 200
+  when: not ansible_check_mode

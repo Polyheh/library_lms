@@ -1,0 +1,6 @@
+---
+vault_become_password: REPLACE_INSIDE_ANSIBLE_VAULT
+elasticsearch_password: REPLACE_INSIDE_ANSIBLE_VAULT
+kibana_password: REPLACE_INSIDE_ANSIBLE_VAULT
+monitoring_ingest_password: REPLACE_INSIDE_ANSIBLE_VAULT
+vault_admin_ssh_public_key: ssh-ed25519 REPLACE_INSIDE_ANSIBLE_VAULT

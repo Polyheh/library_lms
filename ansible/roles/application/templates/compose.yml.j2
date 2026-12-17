@@ -21,7 +21,7 @@ services:
   library-lms:
     image: ${IMAGE_REPOSITORY}:${IMAGE_TAG}
     pull_policy: always
-    command: ["sh", "-c", "python scripts/migrate.py && exec uvicorn app.main:app --host 0.0.0.0 --port 8000"]
+    command: ["sh", "-c", "python scripts/migrate.py && exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --no-access-log"]
     ports:
       - "${APP_PORT}:8000"
     environment:
@@ -52,9 +52,55 @@ services:
     cpus: "0.5"
     pids_limit: 100
 
+  filebeat:
+    image: docker.elastic.co/beats/filebeat:${ELASTIC_STACK_VERSION}
+    pull_policy: always
+    user: root
+    command: ["-e", "--strict.perms=false"]
+    environment:
+      MONITORING_INGEST_PASSWORD: ${MONITORING_INGEST_PASSWORD}
+    volumes:
+      - ./filebeat.yml:/usr/share/filebeat/filebeat.yml:ro
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+      - /var/log:/hostfs/var/log:ro
+      - filebeat_data:/usr/share/filebeat/data
+    mem_limit: 256m
+    cpus: "0.25"
+    pids_limit: 128
+    restart: unless-stopped
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    networks: [backend]
+
+  metricbeat:
+    image: docker.elastic.co/beats/metricbeat:${ELASTIC_STACK_VERSION}
+    pull_policy: always
+    user: root
+    command: ["-e", "--strict.perms=false", "--system.hostfs=/hostfs"]
+    environment:
+      MONITORING_INGEST_PASSWORD: ${MONITORING_INGEST_PASSWORD}
+    volumes:
+      - ./metricbeat.yml:/usr/share/metricbeat/metricbeat.yml:ro
+      - /proc:/hostfs/proc:ro
+      - /sys/fs/cgroup:/hostfs/sys/fs/cgroup:ro
+      - /:/hostfs:ro
+      - metricbeat_data:/usr/share/metricbeat/data
+    mem_limit: 256m
+    cpus: "0.25"
+    pids_limit: 128
+    restart: unless-stopped
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    network_mode: host
+    pid: host
+
 volumes:
   postgres_data:
     name: "library_lms_{{ environment_name }}_postgres_data"
+  filebeat_data:
+    name: "library_lms_{{ environment_name }}_filebeat_data"
+  metricbeat_data:
+    name: "library_lms_{{ environment_name }}_metricbeat_data"
 
 networks:
   backend:

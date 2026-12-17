@@ -9,3 +9,4 @@ email-validator==2.2.0
 psycopg[binary]==3.2.13
 alembic==1.16.5
 SQLAlchemy==2.0.43
+prometheus-client==0.27.0

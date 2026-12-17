@@ -1,0 +1,118 @@
+services:
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:${STACK_VERSION}
+    pull_policy: always
+    environment:
+      discovery.type: single-node
+      ELASTIC_PASSWORD: ${ELASTIC_PASSWORD}
+      ES_JAVA_OPTS: ${ES_JAVA_OPTS}
+    volumes:
+      - elasticsearch_data:/usr/share/elasticsearch/data
+      - ./elasticsearch.yml:/usr/share/elasticsearch/config/elasticsearch.yml:ro
+    ports:
+      - "{{ monitoring_address }}:9200:9200"
+    mem_limit: {{ elasticsearch_memory_limit }}
+    cpus: "2.0"
+    pids_limit: 512
+    restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          auth=$$(printf 'elastic:%s' "$${ELASTIC_PASSWORD}" | base64 | tr -d '\n');
+          code=$$(curl -sS -o /dev/null -w '%{http_code}' -H "Authorization: Basic $$auth" http://127.0.0.1:9200/_cluster/health);
+          test "$$code" = 200
+      interval: 15s
+      timeout: 10s
+      retries: 20
+      start_period: 60s
+    networks: [observability]
+
+  kibana:
+    image: docker.elastic.co/kibana/kibana:${STACK_VERSION}
+    pull_policy: always
+    environment:
+      SERVER_NAME: lms-monitoring
+      SERVER_HOST: 0.0.0.0
+      ELASTICSEARCH_HOSTS: http://elasticsearch:9200
+      ELASTICSEARCH_USERNAME: kibana_system
+      ELASTICSEARCH_PASSWORD: ${KIBANA_PASSWORD}
+      XPACK_SECURITY_ENCRYPTIONKEY: ${ELASTIC_PASSWORD}
+      XPACK_ENCRYPTEDSAVEDOBJECTS_ENCRYPTIONKEY: ${KIBANA_PASSWORD}
+      XPACK_REPORTING_ENCRYPTIONKEY: ${ELASTIC_PASSWORD}
+    ports:
+      - "{{ monitoring_address }}:5601:5601"
+    mem_limit: {{ kibana_memory_limit }}
+    cpus: "1.0"
+    pids_limit: 256
+    restart: unless-stopped
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:5601/api/status >/dev/null"]
+      interval: 15s
+      timeout: 10s
+      retries: 20
+      start_period: 90s
+    networks: [observability]
+
+  metricbeat:
+    image: docker.elastic.co/beats/metricbeat:${STACK_VERSION}
+    pull_policy: always
+    user: root
+    command: ["-e", "--strict.perms=false", "--system.hostfs=/hostfs"]
+    environment:
+      MONITORING_INGEST_PASSWORD: ${MONITORING_INGEST_PASSWORD}
+    volumes:
+      - ./metricbeat.yml:/usr/share/metricbeat/metricbeat.yml:ro
+      - /proc:/hostfs/proc:ro
+      - /sys/fs/cgroup:/hostfs/sys/fs/cgroup:ro
+      - /:/hostfs:ro
+      - metricbeat_data:/usr/share/metricbeat/data
+    mem_limit: {{ metricbeat_memory_limit }}
+    cpus: "0.50"
+    pids_limit: 128
+    restart: unless-stopped
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    network_mode: host
+    pid: host
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+
+  filebeat:
+    image: docker.elastic.co/beats/filebeat:${STACK_VERSION}
+    pull_policy: always
+    user: root
+    command: ["-e", "--strict.perms=false"]
+    environment:
+      MONITORING_INGEST_PASSWORD: ${MONITORING_INGEST_PASSWORD}
+    volumes:
+      - ./filebeat.yml:/usr/share/filebeat/filebeat.yml:ro
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+      - /var/log:/hostfs/var/log:ro
+      - filebeat_data:/usr/share/filebeat/data
+    mem_limit: {{ filebeat_memory_limit }}
+    cpus: "0.25"
+    pids_limit: 128
+    restart: unless-stopped
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+    networks: [observability]
+
+volumes:
+  elasticsearch_data:
+    name: library_lms_elasticsearch_data
+  metricbeat_data:
+    name: library_lms_metricbeat_data
+  filebeat_data:
+    name: library_lms_filebeat_data
+
+networks:
+  observability:
+    name: library_lms_observability
