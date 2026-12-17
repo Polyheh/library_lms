@@ -66,7 +66,7 @@ compose_with_release "$candidate_release" config --quiet
 deploy_candidate() {
     compose_with_release "$candidate_release" pull &&
         compose_with_release "$candidate_release" up \
-            --detach --no-build --remove-orphans --wait --wait-timeout 180 &&
+            --detach --no-build --wait --wait-timeout 180 &&
         compose_with_release "$candidate_release" ps --status running --services |
             grep -qx 'library-lms' &&
         compose_with_release "$candidate_release" ps --status running --services |
@@ -77,7 +77,7 @@ deploy_candidate() {
 restore_current_release() {
     if [[ ! -f "$current_release" ]]; then
         echo "Предыдущего принятого релиза нет; останавливаем неуспешный кандидат." >&2
-        compose_with_release "$candidate_release" down --remove-orphans || true
+        compose_with_release "$candidate_release" down || true
         return 0
     fi
 
@@ -86,7 +86,7 @@ restore_current_release() {
     echo "Возврат работающего релиза $previous_tag" >&2
     compose_with_release "$current_release" pull &&
         compose_with_release "$current_release" up \
-            --detach --no-build --remove-orphans --wait --wait-timeout 180 &&
+            --detach --no-build --wait --wait-timeout 180 &&
         bash "$script_directory/smoke_test.sh" "$base_url" "$previous_tag"
 }
 
