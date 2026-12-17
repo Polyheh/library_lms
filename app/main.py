@@ -86,12 +86,19 @@ async def observe_http_requests(request, call_next):
                 "http_request",
                 extra={
                     "event_data": {
-                        "event": "http_request",
-                        "request_id": request_id,
-                        "method": method,
-                        "path": route_name,
-                        "status_code": status_code,
-                        "result": "success" if status_code < 500 else "error",
+                        "message": "http_request",
+                        "event": {
+                            "action": "http_request",
+                            "kind": "event",
+                            "category": ["web"],
+                            "outcome": "success" if status_code < 500 else "failure",
+                            "duration": int(duration * 1_000_000_000),
+                        },
+                        "http": {
+                            "request": {"id": request_id, "method": method},
+                            "response": {"status_code": status_code},
+                        },
+                        "url": {"path": route_name},
                         "duration_ms": round(duration * 1000, 3),
                     }
                 },

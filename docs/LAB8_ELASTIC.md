@@ -47,7 +47,7 @@ make infra-idempotence ENV=staging
 
 Счётчики и гистограмма исключают `/metrics`, чтобы опрос агента не менял показатели пользовательского трафика. Путь берётся из шаблона FastAPI-маршрута, а не из URL с параметрами.
 
-Журнал каждого запроса — отдельный JSON-объект со временем UTC, уровнем, событием, request ID, методом, маршрутом, кодом ответа, результатом и временем выполнения. В лог не попадают query string, заголовки, тело запроса, пароль или токен. Uvicorn access log выключен, чтобы он не записывал полный URL.
+Журнал каждого запроса — отдельный JSON-объект со временем UTC, уровнем, событием, request ID, методом, маршрутом, кодом ответа, результатом и временем выполнения. Поля `event`, `http`, `url` представлены ECS-совместимыми объектами (`event.action`, `http.request.id`, `http.response.status_code`, `url.path`), чтобы Filebeat не конфликтовал с зарезервированной ECS-схемой. В лог не попадают query string, заголовки, тело запроса, пароль или токен. Uvicorn access log выключен, чтобы он не записывал полный URL.
 
 ## Dashboard в Kibana
 
@@ -55,8 +55,8 @@ make infra-idempotence ENV=staging
 2. В **Stack Management → Data Views** создайте data view `metricbeat-*`, выберите `@timestamp`.
 3. Создайте второй data view `filebeat-library-lms-*`, также с `@timestamp`.
 4. Создайте dashboard `Library LMS` и добавьте Lens-панели CPU, памяти, диска и uptime из `metricbeat-*`, группируя по `host.name`, чтобы сравнить обе VM.
-5. В **Analytics → Discover** проверьте метрики приложения по `prometheus.*` и JSON-поля журналов `event`, `request_id`, `path`, `status_code`, `duration_ms`.
-6. В dashboard добавьте Lens график `library_lms_http_requests_total`, показатель `library_lms_catalog_books`, число активных броней и ожидающих читателей; добавьте таблицу последних событий из `filebeat-library-lms-*`, отфильтрованную по `event:http_request`.
+5. В **Analytics → Discover** проверьте метрики приложения по `prometheus.*` и JSON-поля журналов `event.action`, `http.request.id`, `http.request.method`, `http.response.status_code`, `url.path`, `event.duration`, `duration_ms`.
+6. В dashboard добавьте Lens график `library_lms_http_requests_total`, показатель `library_lms_catalog_books`, число активных броней и ожидающих читателей; добавьте таблицу последних событий из `filebeat-library-lms-*`, отфильтрованную по `event.action:http_request`.
 7. Сохраните dashboard. Экспортируйте его из **Stack Management → Saved Objects** в NDJSON и положите экспорт в `observability/kibana/` — так конфигурация панели будет версионироваться в репозитории.
 
 ## SIEM-правило
